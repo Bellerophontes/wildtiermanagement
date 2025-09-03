@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anmelden - Wildtiermanagement</title>
+    <meta name="description" content="Anmeldung zum Wildtiermanagement-System">
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        /* Login-spezifische Styles */
+        .login-container {
+            max-width: 400px;
+            margin: 50px auto;
+            padding: 30px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .login-header h1 {
+            color: #2E8B57;
+            margin-bottom: 10px;
+        }
+
+        .login-header p {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #2E8B57;
+            box-shadow: 0 0 10px rgba(46, 139, 87, 0.2);
+        }
+
+        .form-input.error {
+            border-color: #e74c3c;
+        }
+
+        .remember-me {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .remember-me input {
+            margin-right: 8px;
+        }
+
+        .login-button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #2E8B57 0%, #3CB371 100%);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .login-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(46, 139, 87, 0.3);
+        }
+
+        .login-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 4px solid #c62828;
+        }
+
+        .success-message {
+            background: #e8f5e8;
+            color: #2e7d32;
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 4px solid #2e7d32;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            color: #666;
+            font-style: italic;
+        }
+
+        .security-info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            font-size: 0.85em;
+            color: #666;
+        }
+
+        .lockout-warning {
+            background: #fff3cd;
+            color: #856404;
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 4px solid #ffc107;
+        }
+
+        @media (max-width: 480px) {
+            .login-container {
+                margin: 20px;
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-header">
+            <h1>🦌 Wildtiermanagement</h1>
+            <p>Bitte melden Sie sich an, um fortzufahren</p>
+        </div>
+
+        <div id="messages">
+            <!-- Nachrichten werden hier eingefügt -->
+        </div>
+
+        <form id="loginForm" method="POST" action="login.php">
+            <input type="hidden" name="csrf_token" id="csrf_token">
+            <input type="hidden" name="redirect" value="">
+
+            <div class="form-group">
+                <label for="username">Benutzername oder E-Mail</label>
+                <input type="text" 
+                       id="username" 
+                       name="username" 
+                       class="form-input" 
+                       required 
+                       autocomplete="username"
+                       aria-describedby="username-help">
+                <div id="username-error" class="field-error" style="display:none;"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Passwort</label>
+                <input type="password" 
+                       id="password" 
+                       name="password" 
+                       class="form-input" 
+                       required 
+                       autocomplete="current-password">
+                <div id="password-error" class="field-error" style="display:none;"></div>
+            </div>
+
+            <div class="remember-me">
+                <input type="checkbox" id="remember_me" name="remember_me" value="1">
+                <label for="remember_me">Angemeldet bleiben (7 Tage)</label>
+            </div>
+
+            <button type="submit" class="login-button" id="loginButton">
+                Anmelden
+            </button>
+
+            <div class="loading" id="loading">
+                Anmeldung wird verarbeitet...
+            </div>
+        </form>
+
+        <div class="security-info">
+            <strong>🔒 Sicherheitshinweise:</strong><br>
+            • Maximale Anmeldeversuche: 5<br>
+            • Bei wiederholten Fehlversuchen wird Ihr Account temporär gesperrt<br>
+            • Verwenden Sie sichere Passwörter<br>
+            • Melden Sie sich nach der Arbeit ab
+        </div>
+    </div>
+
+    <script>
+        class LoginManager {
+            constructor() {
+                this.form = document.getElementById('loginForm');
+                this.usernameField = document.getElementById('username');
+                this.passwordField = document.getElementById('password');
+                this.submitButton = document.getElementById('loginButton');
+                this.loadingDiv = document.getElementById('loading');
+                this.messagesDiv = document.getElementById('messages');
+                this.maxAttempts = 5;
+                this.currentAttempts = 0;
+
+                this.init();
+            }
+
+            init() {
+                // CSRF-Token laden
+                this.loadCSRFToken();
+
+                // Redirect-Parameter aus URL lesen
+                const urlParams = new URLSearchParams(window.location.search);
+                const redirect = urlParams.get('redirect');
+                if (redirect) {
+                    document.querySelector('input[name="redirect"]').value = redirect;
+                }
+
+                // Event-Listener
+                this.form.addEventListener('submit', (e) => this.handleSubmit(e));
+                this.usernameField.addEventListener('input', () => this.clearFieldError('username'));
+                this.passwordField.addEventListener('input', () => this.clearFieldError('password'));
+
+                // Auto-Focus auf Username-Feld
+                this.usernameField.focus();
+
+                // Caps Lock Detection
+                this.passwordField.addEventListener('keyup', (e) => this.detectCapsLock(e));
+
+                // Enter-Key-Unterstützung
+                [this.usernameField, this.passwordField].forEach(field => {
+                    field.addEventListener('keypress', (e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            this.form.dispatchEvent(new Event('submit'));
+                        }
+                    });
+                });
+
+                // Ausgangsnachricht anzeigen falls vorhanden
+                this.checkForMessages();
+            }
+
+            async loadCSRFToken() {
+                try {
+                    const response = await fetch('api/csrf-token.php');
+                    const data = await response.json();
+                    document.getElementById('csrf_token').value = data.token;
+                } catch (error) {
+                    console.error('CSRF-Token konnte nicht geladen werden:', error);
+                }
+            }
+
+            async handleSubmit(e) {
+                e.preventDefault();
+
+                if (!this.validateForm()) {
+                    return;
+                }
+
+                this.setLoading(true);
+
+                const formData = new FormData(this.form);
+
+                try {
+                    const response = await fetch('api/auth.php', {
+                        method: 'POST',
+                        body: formData,
+                        credentials: 'same-origin'
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        this.showMessage('Anmeldung erfolgreich! Sie werden weitergeleitet...', 'success');
+                        
+                        // Kurz warten, dann weiterleiten
+                        setTimeout(() => {
+                            const redirect = formData.get('redirect');
+                            window.location.href = redirect || 'index.php';
+                        }, 1000);
+
+                    } else {
+                        this.handleLoginError(result);
+                        this.currentAttempts++;
+                        
+                        if (this.currentAttempts >= this.maxAttempts - 2) {
+                            this.showLockoutWarning();
+                        }
+                    }
+
+                } catch (error) {
+                    this.showMessage('Netzwerkfehler. Bitte versuchen Sie es erneut.', 'error');
+                    console.error('Login-Fehler:', error);
+                } finally {
+                    this.setLoading(false);
+                }
+            }
+
+            validateForm() {
+                let isValid = true;
+
+                // Username validieren
+                if (!this.usernameField.value.trim()) {
+                    this.showFieldError('username', 'Benutzername oder E-Mail ist erforderlich');
+                    isValid = false;
+                }
+
+                // Passwort validieren
+                if (!this.passwordField.value) {
+                    this.showFieldError('password', 'Passwort ist erforderlich');
+                    isValid = false;
+                }
+
+                return isValid;
+            }
+
+            handleLoginError(result) {
+                if (result.field_errors) {
+                    // Feldspezifische Fehler anzeigen
+                    Object.entries(result.field_errors).forEach(([field, message]) => {
+                        this.showFieldError(field, message);
+                    });
+                } else {
+                    // Allgemeine Fehlermeldung
+                    this.showMessage(result.message || 'Anmeldung fehlgeschlagen', 'error');
+                }
+
+                // Passwort-Feld leeren bei Fehlern
+                this.passwordField.value = '';
+                this.passwordField.focus();
+            }
+
+            showFieldError(fieldName, message) {
+                const field = document.getElementById(fieldName);
+                const errorDiv = document.getElementById(fieldName + '-error');
+
+                field.classList.add('error');
+                errorDiv.textContent = message;
+                errorDiv.style.display = 'block';
+                errorDiv.style.color = '#e74c3c';
+                errorDiv.style.fontSize = '0.85em';
+                errorDiv.style.marginTop = '5px';
+            }
+
+            clearFieldError(fieldName) {
+                const field = document.getElementById(fieldName);
+                const errorDiv = document.getElementById(fieldName + '-error');
+
+                field.classList.remove('error');
+                errorDiv.style.display = 'none';
+            }
+
+            showMessage(message, type = 'info') {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = type === 'error' ? 'error-message' : 'success-message';
+                messageDiv.textContent = message;
+
+                // Alte Nachrichten entfernen
+                this.messagesDiv.innerHTML = '';
+                this.messagesDiv.appendChild(messageDiv);
+
+                // Auto-Hide nach 5 Sekunden
+                setTimeout(() => {
+                    messageDiv.style.opacity = '0';
+                    setTimeout(() => messageDiv.remove(), 500);
+                }, 5000);
+            }
+
+            showLockoutWarning() {
+                const warningDiv = document.createElement('div');
+                warningDiv.className = 'lockout-warning';
+                warningDiv.innerHTML = `
+                    <strong>⚠️ Warnung:</strong> Noch ${this.maxAttempts - this.currentAttempts} Versuche übrig. 
+                    Bei weiteren Fehlversuchen wird Ihr Account temporär gesperrt.
+                `;
+
+                this.messagesDiv.insertBefore(warningDiv, this.messagesDiv.firstChild);
+            }
+
+            setLoading(loading) {
+                this.submitButton.disabled = loading;
+                this.submitButton.style.display = loading ? 'none' : 'block';
+                this.loadingDiv.style.display = loading ? 'block' : 'none';
+
+                // Form-Felder deaktivieren während Loading
+                [this.usernameField, this.passwordField].forEach(field => {
+                    field.disabled = loading;
+                });
+            }
+
+            detectCapsLock(e) {
+                if (e.getModifierState && e.getModifierState('CapsLock')) {
+                    this.showFieldError('password', '⚠️ Feststelltaste ist aktiviert');
+                } else {
+                    this.clearFieldError('password');
+                }
+            }
+
+            checkForMessages() {
+                // URL-Parameter für Nachrichten prüfen
+                const urlParams = new URLSearchParams(window.location.search);
+                
+                if (urlParams.get('logout') === '1') {
+                    this.showMessage('Sie wurden erfolgreich abgemeldet.', 'success');
+                } else if (urlParams.get('expired') === '1') {
+                    this.showMessage('Ihre Session ist abgelaufen. Bitte melden Sie sich erneut an.', 'error');
+                } else if (urlParams.get('unauthorized') === '1') {
+                    this.showMessage('Zugriff verweigert. Bitte melden Sie sich an.', 'error');
+                }
+            }
+        }
+
+        // Initialisierung nach DOM-Load
+        document.addEventListener('DOMContentLoaded', function() {
+            new LoginManager();
+        });
+
+        // Zusätzliche Sicherheitsmaßnahmen
+        
+        // Verhindere Passwort-Manager-Autofill bei falschen Feldern
+        document.addEventListener('DOMContentLoaded', function() {
+            // Fake-Felder entfernen nach kurzer Verzögerung
+            setTimeout(() => {
+                const fakeFields = document.querySelectorAll('input[type="password"]:not(#password)');
+                fakeFields.forEach(field => field.remove());
+            }, 100);
+        });
+
+        // Konsolen-Warnung für Entwickler
+        console.log('%c🚨 SICHERHEITSWARNUNG', 'color: red; font-size: 20px; font-weight: bold;');
+        console.log('Dies ist eine Browser-Funktion für Entwickler. Fügen Sie hier keinen Code ein, den Ihnen jemand gegeben hat. Angreifer könnten versuchen, Ihr Konto zu kompromittieren.');
+    </script>
+</body>
+</html>
